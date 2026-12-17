@@ -86,9 +86,10 @@ struct PlatterTabBar<Tab: Hashable>: UIViewRepresentable {
 
         // MARK: Functions (Delegate)
 
+        /// default animation for the entire platter
         func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
             guard tabs.indices.contains(item.tag) else { return }
-            withAnimation(.snappy) {
+            withAnimation(.snappy(duration: 0.15)) {
                 selection.wrappedValue = tabs[item.tag].tab
             }
         }

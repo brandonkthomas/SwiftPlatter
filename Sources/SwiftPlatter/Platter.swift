@@ -66,6 +66,12 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
     /// as the platter resizes
     @State private var visiblePanelCount = 0
 
+    /// Outgoing top row's height (incl. spacing below it), held until it finishes fading
+    ///
+    /// The platter shrinks from the top, so a removed row would ride down w/ it -- the top
+    /// slot keeps this height until the row is gone, then shrinks
+    @State private var outgoingTopRowHeight: CGFloat = 0
+
     // MARK: Properties (Private, Computed)
 
     /// Tab row only hides when there's a top row to keep
@@ -130,7 +136,7 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             topSlot
 
             if isCollapsed {
-                // opacity: its tab icon moves out of the tab bar via matchedGeometryEffect
+                // opacity because tab icon moves out of the tab bar via matchedGeometryEffect
                 collapsedRow
                     .transition(.opacity)
             } else if !isTabRowHidden {
@@ -166,8 +172,21 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             if !isCollapsed, let topRow {
                 topRowView(topRow)
                     .padding(.bottom, isTabRowHidden ? 0 : metrics.rowSpacing)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                        outgoingTopRowHeight = $0
+                    }
+                    // runs after the removal transition -- row is already gone so empty
+                    // slot can now shrink
+                    .onDisappear {
+                        withAnimation(.bouncy(duration: 0.35)) {
+                            outgoingTopRowHeight = 0
+                        }
+                    }
             }
         }
+        // only while removed for having no top row; collapsing moves controls to the collapsed
+        // row instead so we shrink right away
+        .frame(minHeight: topRow == nil && !isCollapsed ? outgoingTopRowHeight : 0, alignment: .top)
         .frame(maxWidth: .infinity, alignment: .top)
         .clipShape(TopSlotClip(isActive: topRow?.platterRowStyle.isPanel == true || visiblePanelCount > 0,
                                outset: metrics.padding))
