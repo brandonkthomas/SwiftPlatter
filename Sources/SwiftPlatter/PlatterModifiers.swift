@@ -15,6 +15,7 @@ extension View {
     /// out of step w/ the platter and briefly leaves an uncovered band below it (UI bug)
     /// - Scroll content gets bottom content margins of the platter's height instead; non-scrolling
     /// content can read `\.platterInset`
+    /// - Both keep the expanded height while the platter is collapsed
     public func platter<P: View>(@ViewBuilder _ platter: () -> P) -> some View {
         modifier(PlatterHostModifier(platter: platter()))
     }
@@ -59,7 +60,7 @@ private struct PlatterHostModifier<P: View>: ViewModifier {
 
     // MARK: Properties (Private, State)
 
-    /// Platter's laid out height
+    /// Platter's height while expanded
     @State private var height: CGFloat = 0
 
     // MARK: Views
@@ -70,7 +71,7 @@ private struct PlatterHostModifier<P: View>: ViewModifier {
             .environment(\.platterInset, height)
             .overlay(alignment: .bottom) {
                 platter
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    .onPreferenceChange(PlatterExpandedHeightKey.self) {
                         height = $0
                     }
             }
@@ -122,8 +123,8 @@ private struct PlatterScrollCollapseModifier: ViewModifier {
         content
             .onScrollGeometryChange(for: Metrics.self) { geometry in
                 let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                // containerSize already leaves out the insets
                 let maxOffset = geometry.contentSize.height - geometry.containerSize.height
-                    + geometry.contentInsets.top + geometry.contentInsets.bottom
                 return Metrics(offset: offset, maxOffset: maxOffset)
             } action: { _, metrics in
                 guard let collapsed = tracker.update(offset: metrics.offset,

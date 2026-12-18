@@ -72,6 +72,9 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
     /// slot keeps this height until the row is gone, then shrinks
     @State private var outgoingTopRowHeight: CGFloat = 0
 
+    /// Platter's height when last expanded; reported to the host
+    @State private var expandedHeight: CGFloat = 0
+
     // MARK: Properties (Private, Computed)
 
     /// Tab row only hides when there's a top row to keep
@@ -162,6 +165,15 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
         .environment(\.platterNamespace, namespace)
         .padding(.horizontal, metrics.horizontalMargin)
         .padding(.bottom, metrics.bottomMargin)
+        .animation(.bouncy(duration: 0.35), value: metrics.horizontalMargin)
+        // Collapsed height is never reported: less scroll margin makes a scroll view at its end
+        //   jump back up, which reads as scrolling up, expands the platter, and starts over
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            if !isCollapsed {
+                expandedHeight = height
+            }
+        }
+        .preference(key: PlatterExpandedHeightKey.self, value: expandedHeight)
     }
 
     // MARK: Views (Top Row)
@@ -298,6 +310,15 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
 }
 
 // MARK: Types (Private)
+
+/// Platter -> host: how much room the expanded platter needs
+struct PlatterExpandedHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
 
 /// matchedGeometryEffect ID of the collapsed tab icon / selected tab bar item
 private struct TabIconID: Hashable {}
