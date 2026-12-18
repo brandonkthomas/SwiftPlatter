@@ -75,6 +75,12 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
     /// Platter's height when last expanded; reported to the host
     @State private var expandedHeight: CGFloat = 0
 
+    /// collapsedTabIcon's size -- grows to match the tab bar's icons on the way there
+    @State private var tabIconScale = tabBarIconScale
+
+    /// Who draws the selected tab's icon: collapsedTabIcon or the tab bar?
+    @State private var tabIconHandover = TabIconHandover()
+
     // MARK: Properties (Private, Computed)
 
     /// Tab row only hides when there's a top row to keep
@@ -148,6 +154,9 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             }
         }
         .overlay { collapsedTabIcon }
+        .onChange(of: isCollapsed, initial: true) { wasCollapsed, isCollapsed in
+            moveTabIcon(from: wasCollapsed, to: isCollapsed)
+        }
         .padding(metrics.padding)
         // Content never draws outside platter glass... same frame and shape as glass
         //   background so rows appearing mid-animation stay inside it as it grows/shrinks
@@ -247,7 +256,7 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
         HStack(spacing: metrics.accessorySpacing) {
             // UITabBar draws capsule inset from its view
             // Pull the view out so capsule lines up w/ platter's inner edge
-            PlatterTabBar(selection: $selection, tabs: tabs)
+            PlatterTabBar(selection: $selection, tabs: tabs, handover: tabIconHandover)
                 // Flexible width -- bar is the row's only compressible piece so wider
                 //   margins should narrow it instead of overflowing the platter
                 .frame(minWidth: metrics.tabBarWidth.lowerBound + 2 * metrics.tabBarCapsuleInset,
@@ -312,8 +321,8 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
 
     /// Current tab's icon; tapping it expands the platter
     ///
-    /// Always in the hierarchy so it can travel between the collapsed row and its tab bar item.
-    /// A view being removed fades out before it gets there
+    /// Always in the hierarchy so it can travel between the collapsed row and its tab bar item;
+    /// tabIconHandover has the bar hide its own copy meanwhile
     private var collapsedTabIcon: some View {
         // not a Button -- we need touch-down fire... Button fires on touch-up
         Image(systemName: selectedTabItem?.systemImage ?? "circle")
@@ -323,19 +332,49 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             .contentShape(.circle)
             // collapsedRow's placeholder speaks for it
             .accessibilityHidden(true)
-            .glassEffect(.regular.interactive(), in: .circle)
+            // Expanding: lose the glass right away, or it covers the bar's selection on arrival
+            .animation(.easeOut(duration: 0.12)) {
+                $0.glassEffect(isCollapsed ? .regular.interactive() : .identity, in: .circle)
+            }
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in onExpand() })
-            // tab bar draws its icons a bit larger
-            .scaleEffect(isCollapsed ? 1 : 1.2)
-            // Expanding: stay visible until it arrives, then hand over to the tab bar's own icon
-            .animation(isCollapsed ? .easeOut(duration: 0.1) : .easeOut(duration: 0.12).delay(0.22)) {
-                $0.opacity(isCollapsed ? 1 : 0)
+            .scaleEffect(tabIconScale)
+            // the bar's icon is already back when this fades, and gone when this appears
+            .animation(tabIconHandover.isBarIconHidden ? nil : .easeOut(duration: 0.1)) {
+                $0.opacity(tabIconHandover.isBarIconHidden ? 1 : 0)
             }
             .matchedGeometryEffect(id: AnyHashable(TabIconID()), in: namespace,
                                    properties: .position, isSource: false)
             .allowsHitTesting(isCollapsed)
     }
+
+    // MARK: Functions (Private)
+
+    /// Shows collapsedTabIcon until it has travelled to its tab bar item, then the bar's own icon
+    private func moveTabIcon(from wasCollapsed: Bool, to isCollapsed: Bool) {
+        tabIconHandover.tripCount += 1
+        let trip = tabIconHandover.tripCount
+
+        if isCollapsed {
+            withAnimation(.easeOut(duration: 0.25)) {
+                tabIconHandover.isBarIconHidden = true
+                tabIconScale = 1
+            }
+        } else if wasCollapsed {
+            withAnimation(.easeOut(duration: 0.25)) {
+                tabIconScale = tabBarIconScale
+            } completion: {
+                // collapsed again before it arrived?
+                guard trip == tabIconHandover.tripCount else { return }
+                tabIconHandover.isBarIconHidden = false
+            }
+        }
+    }
 }
+
+// MARK: Constants (Private)
+
+/// Size of the tab bar's icons relative to collapsedTabIcon's (measured; UITabBar picks its own)
+private let tabBarIconScale: CGFloat = 1.26
 
 // MARK: Types (Private)
 

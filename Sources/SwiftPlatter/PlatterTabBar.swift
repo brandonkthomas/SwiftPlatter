@@ -19,6 +19,9 @@ struct PlatterTabBar<Tab: Hashable>: UIViewRepresentable {
     @Binding var selection: Tab
     let tabs: [PlatterTab<Tab>]
 
+    /// Says when to leave the selected tab's icon blank
+    let handover: TabIconHandover
+
     // MARK: Functions (Implementations)
 
     func makeCoordinator() -> Coordinator {
@@ -30,6 +33,7 @@ struct PlatterTabBar<Tab: Hashable>: UIViewRepresentable {
         bar.delegate = context.coordinator
         bar.items = Self.items(for: tabs)
         bar.selectedItem = item(for: selection, in: bar)
+        updateIcons(in: bar)
         return bar
     }
 
@@ -48,6 +52,7 @@ struct PlatterTabBar<Tab: Hashable>: UIViewRepresentable {
         if bar.selectedItem !== item {
             bar.selectedItem = item
         }
+        updateIcons(in: bar)
     }
 
     // MARK: Functions (Private)
@@ -58,6 +63,17 @@ struct PlatterTabBar<Tab: Hashable>: UIViewRepresentable {
             let item = UITabBarItem(title: nil, image: UIImage(systemName: tab.systemImage), tag: index)
             item.accessibilityLabel = tab.title
             return item
+        }
+    }
+
+    /// Blanks the selected item's icon, or puts it back
+    private func updateIcons(in bar: UITabBar) {
+        for item in bar.items ?? [] where tabs.indices.contains(item.tag) {
+            let isBlank = handover.isBarIconHidden && item === bar.selectedItem
+            let image = isBlank ? blankIcon : UIImage(systemName: tabs[item.tag].systemImage)
+            if item.image != image {
+                item.image = image
+            }
         }
     }
 
@@ -95,3 +111,27 @@ struct PlatterTabBar<Tab: Hashable>: UIViewRepresentable {
         }
     }
 }
+
+// MARK: Types
+
+/// Keeps the selected tab's icon from being drawn twice while Platter moves it between the
+/// collapsed row and the tab bar
+///
+/// Tab bar that is animating out no longer gets new values from its parent
+/// but still must react to changes in an observed object
+@Observable
+final class TabIconHandover {
+
+    // MARK: Properties
+
+    /// Platter is drawing the icon -- bar must leave it blank
+    var isBarIconHidden = false
+
+    /// Collapses/expands so far; tells an interrupted trip from current one
+    @ObservationIgnored var tripCount = 0
+}
+
+// MARK: Constants (Private)
+
+/// Takes an icon's place w/o drawing anything (nil image drops item's icon view)
+private let blankIcon = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { _ in }
