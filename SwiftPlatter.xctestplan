@@ -1,0 +1,25 @@
+{
+  "configurations" : [
+    {
+      "id" : "D08415C9-E899-4E93-B095-8CDF39ACB449",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:../SwiftPlatter",
+        "identifier" : "SwiftPlatterTests",
+        "name" : "SwiftPlatterTests"
+      }
+    }
+  ],
+  "version" : 1
+}
