@@ -39,7 +39,9 @@ extension View {
     /// Drives `isCollapsed` from this scroll view's position
     ///
     /// Collapses after scrolling down `threshold` points, expands after scrolling up the
-    /// same or reaching the top
+    /// same or reaching the top or bottom
+    ///
+    /// Setting `isCollapsed` yourself mid-scroll wins: the rest of that scroll is ignored
     public func platterCollapsesOnScroll(_ isCollapsed: Binding<Bool>,
                                          threshold: CGFloat = 30,
                                          animation: Animation? = .snappy(duration: 0.35)) -> some View {
@@ -81,6 +83,9 @@ private struct PlatterScrollCollapseModifier: ViewModifier {
     @State var scrollPhase: ScrollPhase = .idle
     let animation: Animation?
 
+    /// Last state set from scrolling; any other value came from outside
+    @State private var scrolledState: Bool?
+
     // MARK: Types (Private)
 
     private struct Metrics: Equatable {
@@ -104,12 +109,23 @@ private struct PlatterScrollCollapseModifier: ViewModifier {
                       collapsed != isCollapsed else {
                     return
                 }
+                scrolledState = collapsed
                 withAnimation(animation) {
                     isCollapsed = collapsed
                 }
             }
             .onScrollPhaseChange { _, newPhase in
                 scrollPhase = newPhase
+                // only coasting continues the scroll that was already going
+                if newPhase != .decelerating {
+                    tracker.endCurrentScroll()
+                }
+            }
+            .onChange(of: isCollapsed) { _, isCollapsed in
+                if isCollapsed != scrolledState, scrollPhase.isUserScroll {
+                    tracker.ignoreCurrentScroll()
+                }
+                scrolledState = isCollapsed
             }
     }
 }

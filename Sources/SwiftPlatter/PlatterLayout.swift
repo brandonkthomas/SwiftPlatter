@@ -40,7 +40,7 @@ struct PlatterCornerRadii: Equatable {
 /// Decides when scrolling should collapse or expand the platter
 ///
 /// Collapses after scrolling down `threshold` points in one direction, expands after
-/// scrolling up the same; always expanded near the top; ignores the bottom bounce
+/// scrolling up the same; always expanded near the top and at the bottom
 public struct PlatterScrollCollapseTracker {
 
     // MARK: Properties
@@ -57,6 +57,9 @@ public struct PlatterScrollCollapseTracker {
     private var directionOrigin: CGFloat = 0
 
     private var isScrollingDown = true
+
+    /// Leave the platter alone until the reader scrolls again?
+    private var isIgnoringScroll = false
 
     // MARK: Init
 
@@ -79,8 +82,10 @@ public struct PlatterScrollCollapseTracker {
         if offset <= 8 {
             return false
         }
+        // at the bottom (or bouncing past it)? nothing left to read behind the platter, and the
+        //   content already ends above the expanded one
         if offset >= maxOffset - 2 {
-            return nil
+            return false
         }
 
         let down = offset > lastOffset
@@ -91,7 +96,7 @@ public struct PlatterScrollCollapseTracker {
 
         // ignore scrolls from i.e. ScrollProxy
         // reader's travel starts where it ended
-        guard isUserScroll else {
+        guard isUserScroll, !isIgnoringScroll else {
             directionOrigin = offset
             return nil
         }
@@ -100,5 +105,17 @@ public struct PlatterScrollCollapseTracker {
         if travel > threshold { return true }
         if travel < -threshold { return false }
         return nil
+    }
+
+    /// Something else changed the platter mid-scroll (e.g. a tap on its collapsed icon)
+    ///
+    /// The page may still be coasting, which would undo that change
+    mutating func ignoreCurrentScroll() {
+        isIgnoringScroll = true
+    }
+
+    /// The reader touched the page again, or it came to rest
+    mutating func endCurrentScroll() {
+        isIgnoringScroll = false
     }
 }

@@ -86,13 +86,56 @@ struct PlatterScrollCollapseTrackerTests {
         #expect(tracker.update(offset: 5, maxOffset: 1000) == false)
     }
 
-    /// The bottom bounce moves back up but isn't a real scroll up (it would expand)
-    @Test func ignoresTheBottomBounce() {
+    /// Always expanded at the bottom, and the bounce past it doesn't change that
+    @Test func expandsAtTheBottom() {
         var tracker = PlatterScrollCollapseTracker()
-        _ = tracker.update(offset: 900, maxOffset: 1000)
+        #expect(tracker.update(offset: 900, maxOffset: 1000) == true)
 
-        #expect(tracker.update(offset: 1010, maxOffset: 1000) == nil)
-        #expect(tracker.update(offset: 999, maxOffset: 1000) == nil)
+        #expect(tracker.update(offset: 999, maxOffset: 1000) == false)
+        #expect(tracker.update(offset: 1010, maxOffset: 1000) == false)
+        #expect(tracker.update(offset: 1000, maxOffset: 1000) == false)
+    }
+
+    /// Leaving the bottom is a scroll up, so it never collapses the platter
+    @Test func staysExpandedWhenScrollingUpFromTheBottom() {
+        var tracker = PlatterScrollCollapseTracker(threshold: 30)
+        _ = tracker.update(offset: 1000, maxOffset: 1000)
+
+        #expect(tracker.update(offset: 990, maxOffset: 1000) == nil)
+        #expect(tracker.update(offset: 960, maxOffset: 1000) == false)
+    }
+}
+
+/// A change from outside (e.g. tapping the collapsed icon) beats the scroll it interrupted
+struct PlatterScrollCollapseTrackerInterruptedTests {
+
+    /// The page coasts on after the tap, but the platter stays as the tap left it
+    @Test func ignoresTheRestOfTheScroll() {
+        var tracker = PlatterScrollCollapseTracker(threshold: 30)
+        #expect(tracker.update(offset: 200, maxOffset: 1000) == true)
+        tracker.ignoreCurrentScroll()
+
+        #expect(tracker.update(offset: 300, maxOffset: 1000) == nil)
+        #expect(tracker.update(offset: 500, maxOffset: 1000) == nil)
+    }
+
+    /// The next scroll counts again, from where the last one ended
+    @Test func nextScrollStartsFresh() {
+        var tracker = PlatterScrollCollapseTracker(threshold: 30)
+        tracker.ignoreCurrentScroll()
+        _ = tracker.update(offset: 500, maxOffset: 1000)
+        tracker.endCurrentScroll()
+
+        #expect(tracker.update(offset: 520, maxOffset: 1000) == nil)
+        #expect(tracker.update(offset: 540, maxOffset: 1000) == true)
+    }
+
+    /// Coasting into the bottom still expands
+    @Test func stillExpandsAtTheBottom() {
+        var tracker = PlatterScrollCollapseTracker()
+        tracker.ignoreCurrentScroll()
+
+        #expect(tracker.update(offset: 1000, maxOffset: 1000) == false)
     }
 }
 
