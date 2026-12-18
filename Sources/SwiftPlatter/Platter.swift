@@ -139,7 +139,7 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             topSlot
 
             if isCollapsed {
-                // opacity because tab icon moves out of the tab bar via matchedGeometryEffect
+                // opacity because controls may move between the rows via platterMatched(id:)
                 collapsedRow
                     .transition(.opacity)
             } else if !isTabRowHidden {
@@ -147,6 +147,7 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
                     .transition(.blurReplace)
             }
         }
+        .overlay { collapsedTabIcon }
         .padding(metrics.padding)
         // Content never draws outside platter glass... same frame and shape as glass
         //   background so rows appearing mid-animation stay inside it as it grows/shrinks
@@ -159,6 +160,10 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             if showsBackground {
                 Color.clear
                     .glassEffect(.regular, in: platterShape)
+                    // take taps between the controls; on iOS 26 they'd reach the content behind
+                    .contentShape(platterShape)
+                    .onTapGesture {}
+                    .accessibilityHidden(true)
                     .transition(.opacity)
             }
         }
@@ -219,7 +224,7 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             }
             .frame(height: height)
             .glassEffect(.regular.interactive(), in: Capsule(style: .continuous))
-            .transition(.opacity)
+            .transition(UntouchableFadeTransition())
         case .bare(let height):
             top(row)
                 .id(row)
@@ -262,7 +267,8 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
 
     /// Invisible stand-ins over each tab bar item
     ///
-    /// Selected one shares an ID w/ collapsed row's tab icon so icon grows out/shrink in to the bar
+    /// Selected one shares an ID w/ the collapsed row's icon placeholder; collapsedTabIcon follows
+    /// whichever is on screen
     private var selectedTabAnchors: some View {
         HStack(spacing: 0) {
             ForEach(Array(tabs.enumerated()), id: \.offset) { index, item in
@@ -273,6 +279,8 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
                     .frame(maxWidth: .infinity)
             }
         }
+        // UITabBar keeps its items this far in from the capsule's ends
+        .padding(.horizontal, 8)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -281,15 +289,10 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
 
     private var collapsedRow: some View {
         HStack(spacing: 4) {
-            // not a Button: we need touch-down fire... Button fires on touch-up
-            Image(systemName: selectedTabItem?.systemImage ?? "circle")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(.tint)
+            // Holds collapsedTabIcon's place, and stands in for it in VoiceOver
+            Color.clear
                 .frame(width: metrics.collapsedHeight, height: metrics.collapsedHeight)
-                .contentShape(.circle)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .matchedGeometryEffect(id: TabIconID(), in: namespace)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { _ in onExpand() })
+                .matchedGeometryEffect(id: AnyHashable(TabIconID()), in: namespace)
                 .accessibilityElement()
                 .accessibilityLabel(selectedTabItem?.title ?? "Tabs")
                 .accessibilityHint("Shows tabs")
@@ -299,13 +302,38 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
             if let topRow {
                 compact(topRow)
                     .id(topRow)
-                    .transition(topRow.platterRowStyle.isPanel
-                                ? AnyTransition(.blurReplace) : .opacity)
+                    .transition(.blurReplace)
             } else {
                 Spacer()
             }
         }
         .frame(height: metrics.collapsedHeight)
+    }
+
+    /// Current tab's icon; tapping it expands the platter
+    ///
+    /// Always in the hierarchy so it can travel between the collapsed row and its tab bar item.
+    /// A view being removed fades out before it gets there
+    private var collapsedTabIcon: some View {
+        // not a Button -- we need touch-down fire... Button fires on touch-up
+        Image(systemName: selectedTabItem?.systemImage ?? "circle")
+            .font(.system(size: 18, weight: .medium))
+            .foregroundStyle(.tint)
+            .frame(width: metrics.collapsedHeight, height: metrics.collapsedHeight)
+            .contentShape(.circle)
+            // collapsedRow's placeholder speaks for it
+            .accessibilityHidden(true)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in onExpand() })
+            // tab bar draws its icons a bit larger
+            .scaleEffect(isCollapsed ? 1 : 1.2)
+            // Expanding: stay visible until it arrives, then hand over to the tab bar's own icon
+            .animation(isCollapsed ? .easeOut(duration: 0.1) : .easeOut(duration: 0.12).delay(0.22)) {
+                $0.opacity(isCollapsed ? 1 : 0)
+            }
+            .matchedGeometryEffect(id: AnyHashable(TabIconID()), in: namespace,
+                                   properties: .position, isSource: false)
+            .allowsHitTesting(isCollapsed)
     }
 }
 
@@ -322,6 +350,21 @@ struct PlatterExpandedHeightKey: PreferenceKey {
 
 /// matchedGeometryEffect ID of the collapsed tab icon / selected tab bar item
 private struct TabIconID: Hashable {}
+
+/// Opacity fade; a departing view ignores touches
+///
+/// SwiftUI can keep a faded-out view that has its own glass around until the next layout change.
+/// Its invisible buttons would still take taps meant for the row that replaced it
+private struct UntouchableFadeTransition: Transition {
+
+    // MARK: Views
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .opacity(phase.isIdentity ? 1 : 0)
+            .allowsHitTesting(phase.isIdentity)
+    }
+}
 
 /// Clips to rect when active (plus small outset so interactive glass can bulge on
 /// press); otherwise draws everything
