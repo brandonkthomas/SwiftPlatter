@@ -126,12 +126,6 @@ extension EnvironmentValues {
     /// Platter sizes and spacing
     @Entry public var platterMetrics = PlatterMetrics()
 
-    /// How much of the host's bottom does the platter cover?
-    ///
-    /// platter = overlay so safe area doesn't include it ... non-scrolling
-    ///   content (e.g. empty states) pads by this to center in the visible area
-    @Entry public var platterInset: CGFloat = 0
-
     /// Shared by the platter's expanded and collapsed rows (see `platterMatched(id:)`)
     @Entry var platterNamespace: Namespace.ID?
 }

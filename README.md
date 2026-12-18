@@ -28,7 +28,7 @@ Scrolling down collapses the platter to the current tab and a compact row. Scrol
 Corner radii follow whatever sits in each corner, and content stays inside the glass while it grows or shrinks.
 
 #### Scrolls Clear
-`.platter { }` overlays the platter and pads scroll content by its height, without the uncovered band an animated safe-area inset leaves behind.
+`.platter { }` extends the content's bottom safe area up to the platter, the way a system tab bar does. Lists scroll clear of it and centered content stays centered, including in pushed views, with no per-screen padding.
 
 ## Screenshots
 

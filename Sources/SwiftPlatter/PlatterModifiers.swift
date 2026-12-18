@@ -11,13 +11,11 @@ extension View {
 
     /// Places a platter at the bottom of this view
     ///
-    /// - Overlay rather than safeAreaInset b/c an animated safeArea change resizes scroll views
-    /// out of step w/ the platter and briefly leaves an uncovered band below it (UI bug)
-    /// - Scroll content gets bottom content margins of the platter's height instead; non-scrolling
-    /// content can read `\.platterInset`
-    /// - Both keep the expanded height while the platter is collapsed
+    /// - Adds the platter's height to this view's bottom safe area, like a system tab bar: scroll views
+    /// run under the platter and stop above it, everything else lays out above it
+    /// - Stays at the expanded height while the platter is collapsed
     public func platter<P: View>(@ViewBuilder _ platter: () -> P) -> some View {
-        modifier(PlatterHostModifier(platter: platter()))
+        PlatterHost(content: self, platter: platter())
     }
 
     /// Links this view to a view w/ the same ID in the platter's other row (expanded top
@@ -48,33 +46,6 @@ extension View {
         modifier(PlatterScrollCollapseModifier(isCollapsed: isCollapsed,
                                                tracker: PlatterScrollCollapseTracker(threshold: threshold),
                                                animation: animation))
-    }
-}
-
-/// Overlays the platter and reports its height to the host's content
-private struct PlatterHostModifier<P: View>: ViewModifier {
-
-    // MARK: Properties
-
-    let platter: P
-
-    // MARK: Properties (Private, State)
-
-    /// Platter's height while expanded
-    @State private var height: CGFloat = 0
-
-    // MARK: Views
-
-    func body(content: Content) -> some View {
-        content
-            .contentMargins(.bottom, height)
-            .environment(\.platterInset, height)
-            .overlay(alignment: .bottom) {
-                platter
-                    .onPreferenceChange(PlatterExpandedHeightKey.self) {
-                        height = $0
-                    }
-            }
     }
 }
 
