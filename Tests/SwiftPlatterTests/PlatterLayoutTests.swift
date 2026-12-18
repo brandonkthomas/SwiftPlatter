@@ -95,3 +95,32 @@ struct PlatterScrollCollapseTrackerTests {
         #expect(tracker.update(offset: 999, maxOffset: 1000) == nil)
     }
 }
+
+/// Scrolls started by the app (e.g. scrollTo) shouldn't move the platter
+struct PlatterScrollCollapseTrackerProgrammaticTests {
+
+    /// However far the app scrolls, in either direction, the platter stays as it was
+    @Test func ignoresProgrammaticScrolls() {
+        var tracker = PlatterScrollCollapseTracker(threshold: 30)
+
+        #expect(tracker.update(offset: 500, maxOffset: 1000, isUserScroll: false) == nil)
+        #expect(tracker.update(offset: 200, maxOffset: 1000, isUserScroll: false) == nil)
+    }
+
+    /// The top always expands, even when the app scrolled there (e.g. a status bar tap)
+    @Test func programmaticScrollToTopStillExpands() {
+        var tracker = PlatterScrollCollapseTracker(threshold: 30)
+        _ = tracker.update(offset: 500, maxOffset: 1000, isUserScroll: true)
+
+        #expect(tracker.update(offset: 0, maxOffset: 1000, isUserScroll: false) == false)
+    }
+
+    /// The app's 500 points don't count toward the reader's own 30
+    @Test func userDistanceStartsWhereProgrammaticScrollEnded() {
+        var tracker = PlatterScrollCollapseTracker(threshold: 30)
+        _ = tracker.update(offset: 500, maxOffset: 1000, isUserScroll: false)
+
+        #expect(tracker.update(offset: 510, maxOffset: 1000, isUserScroll: true) == nil)
+        #expect(tracker.update(offset: 540, maxOffset: 1000, isUserScroll: true) == true)
+    }
+}

@@ -70,9 +70,12 @@ public struct PlatterScrollCollapseTracker {
     ///
     /// - Parameter offset: content offset from the top (0 at rest)
     /// - Parameter maxOffset: largest offset before the bottom bounce
-    public mutating func update(offset: CGFloat, maxOffset: CGFloat) -> Bool? {
+    public mutating func update(offset: CGFloat,
+                                maxOffset: CGFloat,
+                                isUserScroll: Bool = true) -> Bool? {
         defer { lastOffset = offset }
 
+        // did we scroll to top?
         if offset <= 8 {
             return false
         }
@@ -84,6 +87,13 @@ public struct PlatterScrollCollapseTracker {
         if down != isScrollingDown {
             isScrollingDown = down
             directionOrigin = lastOffset
+        }
+
+        // ignore scrolls from i.e. ScrollProxy
+        // reader's travel starts where it ended
+        guard isUserScroll else {
+            directionOrigin = offset
+            return nil
         }
 
         let travel = offset - directionOrigin

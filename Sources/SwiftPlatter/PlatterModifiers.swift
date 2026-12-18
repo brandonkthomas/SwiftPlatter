@@ -106,6 +106,7 @@ private struct PlatterScrollCollapseModifier: ViewModifier {
 
     @Binding var isCollapsed: Bool
     @State var tracker: PlatterScrollCollapseTracker
+    @State var scrollPhase: ScrollPhase = .idle
     let animation: Animation?
 
     // MARK: Types (Private)
@@ -125,11 +126,35 @@ private struct PlatterScrollCollapseModifier: ViewModifier {
                     + geometry.contentInsets.top + geometry.contentInsets.bottom
                 return Metrics(offset: offset, maxOffset: maxOffset)
             } action: { _, metrics in
-                guard let collapsed = tracker.update(offset: metrics.offset, maxOffset: metrics.maxOffset),
-                      collapsed != isCollapsed else { return }
+                guard let collapsed = tracker.update(offset: metrics.offset,
+                                                     maxOffset: metrics.maxOffset,
+                                                     isUserScroll: scrollPhase.isUserScroll),
+                      collapsed != isCollapsed else {
+                    return
+                }
                 withAnimation(animation) {
                     isCollapsed = collapsed
                 }
             }
+            .onScrollPhaseChange { _, newPhase in
+                scrollPhase = newPhase
+            }
+    }
+}
+
+extension ScrollPhase {
+    var isUserScroll: Bool {
+        switch self {
+        case .tracking,
+             .interacting,
+             .decelerating:
+            true
+        case .animating,
+             .idle:
+            false
+        // coverage for future releases
+        @unknown default:
+            false
+        }
     }
 }
