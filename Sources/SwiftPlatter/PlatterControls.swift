@@ -28,6 +28,7 @@ public struct PlatterCircleButton: View {
     // MARK: Properties (Private, Environment)
 
     @Environment(\.platterMetrics) private var metrics
+    @Environment(\.isPlatterHidden) private var isHidden
 
     // MARK: Init
 
@@ -48,9 +49,10 @@ public struct PlatterCircleButton: View {
                 .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 .frame(width: metrics.tabRowHeight, height: metrics.tabRowHeight)
                 .contentShape(.circle)
+                .opacity(isHidden ? 0 : 1)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .glassEffect(isHidden ? .identity : .regular.interactive(), in: .circle)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -156,8 +156,8 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
                         .transition(.blurReplace)
                 }
             }
-            .overlay { collapsedTabIcon }
         }
+        .overlay { collapsedTabIcon }
         .onChange(of: isCollapsed, initial: true) { wasCollapsed, isCollapsed in
             moveTabIcon(from: wasCollapsed, to: isCollapsed)
         }

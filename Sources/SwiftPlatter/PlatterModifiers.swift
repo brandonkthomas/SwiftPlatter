@@ -32,6 +32,7 @@ extension View {
     /// - Tab bar keeps the same width whether or not the accessory shows
     public func platterHidden(_ isHidden: Bool) -> some View {
         opacity(isHidden ? 0 : 1)
+            .environment(\.isPlatterHidden, isHidden)
             .allowsHitTesting(!isHidden)
             .accessibilityHidden(isHidden)
     }

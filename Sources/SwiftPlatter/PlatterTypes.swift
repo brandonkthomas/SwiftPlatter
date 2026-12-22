@@ -128,6 +128,9 @@ extension EnvironmentValues {
 
     /// Shared by the platter's expanded and collapsed rows (see `platterMatched(id:)`)
     @Entry var platterNamespace: Namespace.ID?
+
+    /// Set by platterHidden; glass views must drop their own glass (opacity can't hide it in a container)
+    @Entry public var isPlatterHidden = false
 }
 
 extension View {
