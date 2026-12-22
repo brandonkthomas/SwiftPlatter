@@ -141,20 +141,16 @@ public struct Platter<Tab: Hashable, Row: PlatterRow, Top: View, Compact: View, 
     // MARK: Views
 
     public var body: some View {
-        // UITabBar draws its own UIKit glass and doesn't join
-        // Platter's own background glass stays outside or the controls would merge into it
-        GlassEffectContainer {
-            VStack(spacing: 0) {
-                topSlot
+        VStack(spacing: 0) {
+            topSlot
 
-                if isCollapsed {
-                    // opacity because controls may move between the rows via platterMatched(id:)
-                    collapsedRow
-                        .transition(.opacity)
-                } else if !isTabRowHidden {
-                    tabRow
-                        .transition(.blurReplace)
-                }
+            if isCollapsed {
+                // opacity because controls may move between the rows via platterMatched(id:)
+                collapsedRow
+                    .transition(.opacity)
+            } else if !isTabRowHidden {
+                tabRow
+                    .transition(.blurReplace)
             }
         }
         .overlay { collapsedTabIcon }
